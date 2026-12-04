@@ -1,4 +1,5 @@
-# Pipeline CI/CD: se ejecuta en cada push y pull request.
+
+# Pipeline CI/CD
 name: CI/CD
 
 on:
@@ -11,6 +12,7 @@ permissions:
   contents: read
   pages: write
   id-token: write
+  packages: write
 
 jobs:
   build-test:
@@ -18,16 +20,46 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+
       - uses: actions/setup-node@v4
         with:
           node-version: 20
+
       - run: npm install
-      - name: Revisión estática
+
+      - name: Revision estatica
         run: npm run lint
+
       - name: Pruebas con cobertura
         run: npm test
+
       - name: Construir imagen Docker
         run: docker build -t plantilla-devops-itla:${{ github.sha }} .
+
+  publish-ghcr:
+    name: Publicar imagen en GHCR
+    needs: build-test
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Iniciar sesion en GHCR
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Construir y publicar imagen
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          push: true
+          tags: |
+            ghcr.io/esde06/practica-final-devops-itla:latest
+            ghcr.io/esde06/practica-final-devops-itla:${{ github.sha }}
 
   deploy-pages:
     name: Despliegue a GitHub Pages
@@ -37,11 +69,15 @@ jobs:
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
+
     steps:
       - uses: actions/checkout@v4
+
       - uses: actions/configure-pages@v5
+
       - uses: actions/upload-pages-artifact@v3
         with:
           path: public
+
       - id: deployment
         uses: actions/deploy-pages@v4
