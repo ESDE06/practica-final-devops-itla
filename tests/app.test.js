@@ -106,4 +106,29 @@ test('SQLite conserva las tareas al crear otra conexión', async () => {
     expect(r.body.tareas).toBe(1);
     expect(r.body.solicitudes).toBeGreaterThanOrEqual(2);
   });
+  
+  test('Registra alertas cuando ocurre un error HTTP', async () => {
+  const estadoAnterior = process.env.NODE_ENV;
+  const consola = jest.spyOn(console, 'log').mockImplementation(() => {});
+
+  process.env.NODE_ENV = 'development';
+
+  try {
+    await request(app)
+      .post('/api/tareas')
+      .send({});
+
+    await request(app).get('/health');
+
+    const registros = consola.mock.calls.map(llamada =>
+      JSON.parse(llamada[0])
+    );
+
+    expect(registros[0].nivel).toBe('alerta');
+    expect(registros[1].nivel).toBe('info');
+  } finally {
+    process.env.NODE_ENV = estadoAnterior;
+    consola.mockRestore();
+  }
+});
 });

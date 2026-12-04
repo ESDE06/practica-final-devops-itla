@@ -57,27 +57,34 @@ async function createApp(opciones = {}) {
   app.use(express.json());
   app.use(express.static(path.join(__dirname, '..', 'public')));
 
-  app.use((req, res, next) => {
-    metricas.solicitudes++;
+app.use((req, res, next) => {
+  metricas.solicitudes++;
 
-    const inicio = Date.now();
+  const inicio = Date.now();
 
-    res.on('finish', () => {
-      if (res.statusCode >= 500) metricas.errores++;
+  res.on('finish', () => {
+  const esError = res.statusCode >= 400;
 
-      if (process.env.NODE_ENV !== 'test') {
-        console.log(JSON.stringify({
-          nivel: 'info',
-          metodo: req.method,
-          ruta: req.path,
-          estado: res.statusCode,
-          ms: Date.now() - inicio
-        }));
-      }
-    });
+if (esError) {
+  metricas.errores++;
+}
 
-    next();
+if (process.env.NODE_ENV !== 'test') {
+  console.log(JSON.stringify({
+    nivel: esError ? 'alerta' : 'info',
+    mensaje: esError
+      ? 'ALERTA: Se detecto una respuesta HTTP con error'
+      : 'Solicitud procesada correctamente',
+    metodo: req.method,
+    ruta: req.path,
+    estado: res.statusCode,
+    ms: Date.now() - inicio
+  }));
+}
   });
+
+  next();
+});
 
   app.get('/health', (req, res) => {
     res.json({ estado: 'ok' });
