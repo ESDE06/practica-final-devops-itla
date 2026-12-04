@@ -17,7 +17,8 @@ module.exports = [
         describe: 'readonly',
         beforeEach: 'readonly',
         test: 'readonly',
-        expect: 'readonly'
+        expect: 'readonly',
+        jest: 'readonly'
       }
     },
 
